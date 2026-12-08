@@ -30,7 +30,7 @@ class Store:
                 db.execute(f"PRAGMA user_version={VERSION}")
 
     @contextmanager
-    def transaction(self, write=False, prepare=False):
+    def transaction(self, write=False, prepare=False, synchronous=None):
         try:
             db = self.connect()
         except sqlite3.Error as error:
@@ -38,6 +38,8 @@ class Store:
         try:
             if prepare:
                 db.execute("PRAGMA journal_mode=WAL")
+            if synchronous is not None:
+                db.execute(f"PRAGMA synchronous={synchronous}")
             db.execute("BEGIN IMMEDIATE" if write else "BEGIN")
             yield db
             db.commit()

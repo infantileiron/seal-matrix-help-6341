@@ -10,7 +10,8 @@
         "app/errors.py",
         "app/http_api.py",
         "app/jsoncodec.py",
-        "app/protocol.py"
+        "app/protocol.py",
+        "app/bench.py"
       ],
       "tests": [
         "tests/test_entry_points.py::HttpTests.test_health_is_public_profile_is_protected",
@@ -104,6 +105,7 @@
         "app/domain/contracts.py",
         "app/domain/engine.py",
         "app/domain/evidence.py",
+        "app/domain/index.py",
         "app/domain/workflow.py"
       ],
       "tests": [
@@ -113,7 +115,20 @@
         "tests/test_domain.py::SealTests.test_station_only_instructions_fail_closed",
         "tests/test_domain.py::SealTests.test_dirty_mismatched_part_does_not_join",
         "tests/test_domain.py::SealTests.test_follow_up_is_bound_to_actor_and_evidence",
-        "tests/test_domain.py::SealTests.test_stale_reference_cannot_be_revoked"
+        "tests/test_domain.py::SealTests.test_stale_reference_cannot_be_revoked",
+        "tests/test_consensus.py::StationConsensusTests.test_same_credential_recorded_twice_is_one_vote",
+        "tests/test_consensus.py::StationConsensusTests.test_retry_with_newer_edition_does_not_add_stations",
+        "tests/test_consensus.py::StationConsensusTests.test_readback_reports_support_and_station_ids",
+        "tests/test_consensus.py::StationConsensusTests.test_east_new_number_and_west_old_number_fails_closed",
+        "tests/test_consensus.py::StationConsensusTests.test_single_station_mis_record_fails_closed",
+        "tests/test_consensus.py::StationConsensusTests.test_station_scoped_question_answers_from_that_station",
+        "tests/test_consensus.py::StationConsensusTests.test_general_catalog_row_does_not_cast_a_station_vote",
+        "tests/test_consensus.py::StationConsensusTests.test_withdrawal_removes_a_station_vote",
+        "tests/test_consensus.py::SnapshotConsistencyTests.test_answer_is_pinned_to_one_generation_during_concurrent_writes",
+        "tests/test_consensus.py::SnapshotConsistencyTests.test_release_failure_keeps_the_previous_answer_available",
+        "tests/test_consensus.py::SnapshotConsistencyTests.test_repeated_queries_share_one_compiled_snapshot",
+        "tests/test_entry_points.py::HttpTests.test_station_consensus_readback_over_http",
+        "tests/test_consensus.py::StationConsensusTests.test_west_duplicate_does_not_block_a_shared_answer"
       ]
     }
   ],
@@ -153,6 +168,30 @@
     {
       "risk": "游标翻页期间的新变化打乱当前批次复核",
       "test": "tests/test_deltas.py::DeltaTests.test_page_bounds_do_not_move_with_new_writes"
+    },
+    {
+      "risk": "同站重复补录或重试被当成多票，放大单站占比",
+      "test": "tests/test_consensus.py::StationConsensusTests.test_retry_with_newer_edition_does_not_add_stations"
+    },
+    {
+      "risk": "东西门凭据冲突时输出其一号码导致错发停线",
+      "test": "tests/test_consensus.py::StationConsensusTests.test_east_new_number_and_west_old_number_fails_closed"
+    },
+    {
+      "risk": "并发补录/撤回使一次答复混用两个版本的凭据",
+      "test": "tests/test_consensus.py::SnapshotConsistencyTests.test_answer_is_pinned_to_one_generation_during_concurrent_writes"
+    },
+    {
+      "risk": "发布失败后旧版答复不可用",
+      "test": "tests/test_consensus.py::SnapshotConsistencyTests.test_release_failure_keeps_the_previous_answer_available"
+    },
+    {
+      "risk": "并发冷查询重复编译大快照拖高延迟与内存",
+      "test": "tests/test_consensus.py::SnapshotConsistencyTests.test_repeated_queries_share_one_compiled_snapshot"
+    },
+    {
+      "risk": "站点重复补录使同站凭据被误当作多站共识",
+      "test": "tests/test_consensus.py::StationConsensusTests.test_west_duplicate_does_not_block_a_shared_answer"
     }
   ]
 }

@@ -72,11 +72,14 @@ class Handler(BaseHTTPRequestHandler):
 
 class LimitedServer(ThreadingHTTPServer):
     daemon_threads = True
-    request_queue_size = 32
+    request_queue_size = 128
 
     def __init__(self, address, handler):
         from threading import BoundedSemaphore
-        self.slots = BoundedSemaphore(24)
+        # Sized for the documented concurrency (48 simultaneous questions with
+        # headroom).  Requests above the limit wait briefly for a slot instead of
+        # being dropped, so a burst is slowed rather than failed.
+        self.slots = BoundedSemaphore(64)
         super().__init__(address, handler)
 
     def process_request(self, request, address):

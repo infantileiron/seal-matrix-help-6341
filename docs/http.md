@@ -22,3 +22,21 @@
 
 变更请求需指定 Idempotency-Key。同账号使用相同键重放内容会读回原结果。换内容须换键。
 输入错误、未授权、版本冲突分别返回 400、401/403、409。错误响应带 error 和 message。
+
+## 站点共识答复
+
+`/v1/search` 的答复按“各站点最新凭据各计一票”计算，并读回支持情况：
+
+| 字段 | 含义 |
+|---|---|
+| `status` | `supported`（仅一票，或各站在场凭据一致）、`conflict`（各站在场凭据不一致）、`insufficient_evidence`、`choose_model`、`model_required`、`restart_conversation` |
+| `part` | 达成共识的圈号，`conflict` 时不存在 |
+| `stations` | 有在站凭据的站点数 |
+| `shares` | 每个圈号的站点占比，如 `{"SEAL-S": 0.5, "SEAL-T": 0.5}` |
+| `support.sources` | 每站的代表凭据（`station`、`part`、`edition`、`id`） |
+
+- 同一站补录同一凭据、或以更高 edition 重试，只按该站最新 edition 计一票，不新增站数。
+- 只要各站在场凭据不一致即返回 `conflict`，不押任一号码；旧号/新号错发会停线返工。
+- 查询可带 `station` 或 `site` 字段，只在指定站点的凭据上计票。
+- 通用目录凭据（无站点）在有站点凭据时不计票，全部无站点时才回退到通用凭据。
+- 曝光记录 `observe=true` 先把答复固定到当时 generation 再写曝光，并发补录/撤回不会混入同一答复。

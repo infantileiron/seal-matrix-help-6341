@@ -6,13 +6,14 @@ from app.errors import BusinessError
 from app.jsoncodec import integer, object_value
 import platform
 from app.mutations import operate
-from app.search import live_search
+from app.search import SnapshotCache, live_search
 
 
 class CatalogService:
     def __init__(self, database):
         self.store = Store(database)
         self.store.initialize()
+        self.cache = SnapshotCache()
 
     def seed(self):
         with self.store.transaction(write=True) as db:
@@ -45,11 +46,17 @@ class CatalogService:
         actor.require("search")
         if type(observe) is not bool:
             raise BusinessError("observe must be boolean")
-        with self.store.transaction(write=observe) as db:
-            result = live_search(db, query, actor)
-            if observe:
+        # Run the (pinned) query under a read transaction so concurrent searches
+        # never queue behind the exposure writer.  The impression is then stored
+        # against that same generation in a tiny follow-up write transaction;
+        # attaching the hits to "the generation at that time" is by design.
+        with self.store.transaction() as db:
+            result = live_search(db, self.cache, query, actor)
+        if observe:
+            actor.require("feedback")
+            with self.store.transaction(write=True, synchronous="NORMAL") as db:
                 result["impression_id"] = feedback.expose(db, actor.name, result["generation"], result)
-            return result
+        return result
 
     def preview(self, actor, payload):
         actor.require("preview")

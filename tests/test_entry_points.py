@@ -5,13 +5,18 @@ import sys
 from threading import Thread
 
 from app.access import Actor
-from app.domain.contracts import DEMOS, PROFILE
+from app.domain.contracts import DEMOS, POLICY, PROFILE, RECORDS
 from app.http_api import create_server
 from tests.support import CatalogCase, VIEWER, nonempty_example
 
 VIEW_TOKEN = "fixture-viewer-is-local-only-001"
 EDIT_TOKEN = "fixture-editor-is-local-only-002"
 PUBLISH_TOKEN = "fixture-publisher-is-local-only-003"
+
+
+def stationed(key, station, part, edition, model="C12"):
+    return {"id": key, "kind": "fit", "model": model, "part": part, "edition": edition,
+            "scope": "public", "station": station, "text": f"{station} 的 {model} 按 {part} 装配。"}
 
 
 class HttpTests(CatalogCase):
@@ -72,6 +77,25 @@ class HttpTests(CatalogCase):
         self.assertEqual(status, 400)
         status, _, _ = self.request("GET", "/v1/audit?after=1&after=2", PUBLISH_TOKEN)
         self.assertEqual(status, 400)
+
+    def test_station_consensus_readback_over_http(self):
+        # 东门本月定为 T，西门仍是三月前的 S：错发会停线，必须 fail closed。
+        events = [{"id": key, "sequence": 1, "record": {**record, "id": key}}
+                  for key, record in (("E-T", stationed("E-T", "东门", "SEAL-T", 2)),
+                                      ("W-S", stationed("W-S", "西门", "SEAL-S", 3)))]
+        events.append({"id": "W-S2", "sequence": 1,
+                       "record": {**stationed("W-S2", "西门", "SEAL-S", 3), "id": "W-S2"}})
+        staged = self.edit("stage", {"policy": dict(POLICY, consensus=True)}, "http-consensus-policy")
+        self.edit("ingest", {"events": events}, "http-consensus-input")
+        self.edit("publish", {"revision": staged["revision"], "expected_generation": self.generation},
+                  "http-consensus-publish")
+        status, _, result = self.request("POST", "/v1/search", VIEW_TOKEN, {"query": {"text": "窄沿盒装哪个圈"}})
+        self.assertEqual(status, 200)
+        self.assertEqual(result["status"], "conflict")
+        self.assertEqual(result["stations"], 2)
+        self.assertEqual(result["shares"], {"SEAL-S": 0.5, "SEAL-T": 0.5})
+        self.assertEqual(result["items"], [])
+        self.assertEqual({source["station"] for source in result["support"]["sources"]}, {"东门", "西门"})
 
 
 class CliTests(CatalogCase):

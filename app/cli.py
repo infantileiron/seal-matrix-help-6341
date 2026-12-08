@@ -65,6 +65,10 @@ def main(argv=None):
     args = parser().parse_args(argv)
     logging.basicConfig(level=logging.WARNING)
     try:
+        if args.command == "bench":
+            from app.bench import run
+            print(dump(run(args.count, args.concurrency)))
+            return 0
         actor = cli_actor(args.actor, args.role)
         service = CatalogService(args.db)
         result = command_handler(args, service, actor)

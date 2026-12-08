@@ -17,6 +17,9 @@ def parser():
         "releases": "Inspect release and policy history",
     }.items():
         commands.add_parser(name, help=help_text)
+    capacity = commands.add_parser("bench", help="Measure latency and memory at catalog capacity")
+    capacity.add_argument("--count", type=int, default=12000)
+    capacity.add_argument("--concurrency", type=int, default=48)
     search = commands.add_parser("search", help="Run a query from JSON")
     search.add_argument("input")
     search.add_argument("--observe", action="store_true")
